@@ -1,6 +1,10 @@
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
@@ -36,6 +40,19 @@ public class Calculator extends JFrame implements ActionListener {
     
     // Right panel container for multiple panels
     private JPanel rightPanelContainer;
+    
+    // Programmer mode functionality
+    private JPanel programmerPanel;
+    private JButton[] modeButtons;
+    private JLabel[] numberSystemLabels;
+    private JTextField[] numberSystemFields;
+    private JButton[] bitwiseButtons;
+    private JComboBox<String> bitSizeCombo;
+    private JPanel bitDisplayPanel;
+    private JLabel[] bitLabels;
+    private String currentMode = "DEC";
+    private int bitSize = 32;
+    private boolean programmerVisible = false;
 
     public Calculator() {
         setTitle("Calculator");
@@ -59,10 +76,42 @@ public class Calculator extends JFrame implements ActionListener {
         JPanel mainPanel = new JPanel(new BorderLayout(5, 5));
         
         // Create toggle buttons panel (top row)
-        JPanel togglePanel = new JPanel(new GridLayout(1, 3, 4, 4));
-        String[] toggleButtons = {"History", "Scientific", "Graph"};
+        JPanel togglePanel = new JPanel(new GridLayout(1, 4, 4, 4));
+        String[] toggleButtons = {"History", "Scientific", "Graph", "Programmer"};
         for (String text : toggleButtons) {
-            JButton button = createStyledButton(text, false);
+            JButton button = new JButton(text);
+            button.setFont(new Font("Arial", Font.BOLD, 16));
+            
+            if (text.equals("History")) {
+                button.setBackground(new Color(34, 139, 34)); // Forest green
+                button.setForeground(Color.WHITE);
+                button.addActionListener(e -> toggleHistory());
+            } else if (text.equals("Scientific")) {
+                button.setBackground(new Color(128, 0, 128)); // Purple
+                button.setForeground(Color.WHITE);
+                button.addActionListener(e -> toggleScientific());
+            } else if (text.equals("Graph")) {
+                button.setBackground(new Color(128, 0, 128)); // Purple
+                button.setForeground(Color.WHITE);
+                button.addActionListener(e -> toggleGraph());
+            } else if (text.equals("Programmer")) {
+                button.setBackground(new Color(255, 140, 0)); // Dark orange
+                button.setForeground(Color.WHITE);
+                button.addActionListener(e -> toggleProgrammer());
+            }
+            
+            // Add visual feedback
+            button.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    button.setBackground(button.getBackground().darker());
+                }
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    button.setBackground(button.getBackground().brighter());
+                }
+            });
+            
             togglePanel.add(button);
         }
         
@@ -144,6 +193,9 @@ public class Calculator extends JFrame implements ActionListener {
         
         // Create graph panel (hidden by default)
         createGraphPanel();
+        
+        // Create programmer panel (hidden by default)
+        createProgrammerPanel();
         
         // Add components to frame with padding
         setLayout(new BorderLayout(10, 10));
@@ -589,12 +641,14 @@ public class Calculator extends JFrame implements ActionListener {
         scientificVisible = !scientificVisible;
         functionsPanel.setVisible(scientificVisible);
         
+        // Ensure functions panel is removed from any parent first
+        if (functionsPanel.getParent() != null) {
+            functionsPanel.getParent().remove(functionsPanel);
+        }
+        
         if (scientificVisible) {
             // Add functions panel to the right of numbers
             centerPanel.add(functionsPanel, BorderLayout.EAST);
-        } else {
-            // Remove functions panel
-            centerPanel.remove(functionsPanel);
         }
         
         // Adjust window size based on what panels are visible
@@ -704,6 +758,144 @@ public class Calculator extends JFrame implements ActionListener {
         graphPanel.setVisible(false);
     }
     
+    private void createProgrammerPanel() {
+        programmerPanel = new JPanel(new BorderLayout(5, 5));
+        programmerPanel.setPreferredSize(new Dimension(300, 600));
+        programmerPanel.setBorder(BorderFactory.createTitledBorder("Programmer Mode"));
+        
+        // Mode selection buttons
+        JPanel modePanel = new JPanel(new GridLayout(1, 4, 2, 2));
+        String[] modes = {"DEC", "HEX", "BIN", "OCT"};
+        modeButtons = new JButton[4];
+        
+        for (int i = 0; i < modes.length; i++) {
+            final int index = i;
+            final String mode = modes[i];
+            modeButtons[i] = new JButton(mode);
+            modeButtons[i].setFont(new Font("Arial", Font.BOLD, 12));
+            modeButtons[i].setBackground(Color.LIGHT_GRAY);
+            modeButtons[i].setForeground(Color.BLACK);
+            modeButtons[i].addActionListener(e -> setMode(mode));
+            modePanel.add(modeButtons[i]);
+        }
+        
+        // Set DEC as default selected
+        modeButtons[0].setBackground(new Color(0, 100, 200));
+        modeButtons[0].setForeground(Color.WHITE);
+        
+        // Number system display fields
+        JPanel numberSystemPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        String[] systems = {"DEC", "HEX", "BIN", "OCT"};
+        numberSystemLabels = new JLabel[4];
+        numberSystemFields = new JTextField[4];
+        
+        for (int i = 0; i < systems.length; i++) {
+            numberSystemLabels[i] = new JLabel(systems[i] + ":");
+            numberSystemLabels[i].setFont(new Font("Arial", Font.BOLD, 12));
+            numberSystemFields[i] = new JTextField();
+            numberSystemFields[i].setFont(new Font("Arial", Font.PLAIN, 12));
+            numberSystemFields[i].setEditable(false);
+            numberSystemFields[i].setBackground(Color.WHITE);
+            
+            numberSystemPanel.add(numberSystemLabels[i]);
+            numberSystemPanel.add(numberSystemFields[i]);
+        }
+        
+        // Bit size selection
+        JPanel bitSizePanel = new JPanel(new FlowLayout());
+        bitSizePanel.add(new JLabel("Bit Size:"));
+        bitSizeCombo = new JComboBox<>(new String[]{"8", "16", "32", "64"});
+        bitSizeCombo.setSelectedItem("32");
+        bitSizeCombo.addActionListener(e -> {
+            bitSize = Integer.parseInt((String) bitSizeCombo.getSelectedItem());
+            updateBitDisplayLayout();
+            updateNumberSystemDisplay();
+        });
+        bitSizePanel.add(bitSizeCombo);
+        
+        // Bitwise operations
+        JPanel bitwisePanel = new JPanel(new GridLayout(3, 2, 3, 3));
+        String[] bitwiseOps = {"AND", "OR", "XOR", "NOT", "<<", ">>"};
+        bitwiseButtons = new JButton[6];
+        
+        for (int i = 0; i < bitwiseOps.length; i++) {
+            final String operation = bitwiseOps[i];
+            bitwiseButtons[i] = new JButton(operation);
+            bitwiseButtons[i].setFont(new Font("Arial", Font.BOLD, 11));
+            bitwiseButtons[i].setBackground(new Color(70, 130, 180));
+            bitwiseButtons[i].setForeground(Color.WHITE);
+            bitwiseButtons[i].addActionListener(e -> handleBitwiseOperation(operation));
+            bitwisePanel.add(bitwiseButtons[i]);
+        }
+        
+        // Bit display panel - dynamic layout based on bit size
+        bitDisplayPanel = new JPanel();
+        bitDisplayPanel.setBorder(BorderFactory.createTitledBorder("Bit Display"));
+        bitLabels = new JLabel[64]; // Maximum 64 bits
+        
+        for (int i = 0; i < 64; i++) {
+            bitLabels[i] = new JLabel("0");
+            bitLabels[i].setFont(new Font("Courier", Font.BOLD, 9));
+            bitLabels[i].setHorizontalAlignment(JLabel.CENTER);
+            bitLabels[i].setBorder(BorderFactory.createLineBorder(Color.GRAY));
+            bitLabels[i].setBackground(Color.WHITE);
+            bitLabels[i].setOpaque(true);
+            bitLabels[i].setPreferredSize(new Dimension(20, 20));
+        }
+        
+        updateBitDisplayLayout();
+        
+        // Programmer-specific number input
+        JPanel inputPanel = new JPanel(new BorderLayout());
+        JLabel inputLabel = new JLabel("Input (A-F for HEX):");
+        JTextField programmerInput = new JTextField();
+        programmerInput.setFont(new Font("Arial", Font.PLAIN, 14));
+        programmerInput.setFocusable(true);
+        programmerInput.addActionListener(e -> {
+            String input = programmerInput.getText().trim();
+            if (!input.isEmpty()) {
+                handleProgrammerInput(input);
+                programmerInput.setText("");
+            }
+        });
+        
+        // Add keyboard support for programmer input
+        programmerInput.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    String input = programmerInput.getText().trim();
+                    if (!input.isEmpty()) {
+                        handleProgrammerInput(input);
+                        programmerInput.setText("");
+                    }
+                }
+            }
+        });
+        
+        inputPanel.add(inputLabel, BorderLayout.NORTH);
+        inputPanel.add(programmerInput, BorderLayout.CENTER);
+        
+        // Create main content panel
+        JPanel contentPanel = new JPanel(new BorderLayout(5, 5));
+        contentPanel.add(numberSystemPanel, BorderLayout.NORTH);
+        contentPanel.add(bitSizePanel, BorderLayout.CENTER);
+        
+        // Create operations and bit display panel
+        JPanel bottomPanel = new JPanel(new BorderLayout(5, 5));
+        bottomPanel.add(bitwisePanel, BorderLayout.NORTH);
+        bottomPanel.add(bitDisplayPanel, BorderLayout.CENTER);
+        bottomPanel.add(inputPanel, BorderLayout.SOUTH);
+        
+        // Add all components to programmer panel
+        programmerPanel.add(modePanel, BorderLayout.NORTH);
+        programmerPanel.add(contentPanel, BorderLayout.CENTER);
+        programmerPanel.add(bottomPanel, BorderLayout.SOUTH);
+        
+        // Initially hidden
+        programmerPanel.setVisible(false);
+    }
+    
     private void toggleGraph() {
         graphVisible = !graphVisible;
         graphPanel.setVisible(graphVisible);
@@ -715,6 +907,30 @@ public class Calculator extends JFrame implements ActionListener {
         updateWindowSize();
         revalidate();
         repaint();
+    }
+    
+    private void toggleProgrammer() {
+        programmerVisible = !programmerVisible;
+        programmerPanel.setVisible(programmerVisible);
+        
+        // Update right panel container
+        updateRightPanelContainer();
+        
+        // Adjust window size based on what panels are visible
+        updateWindowSize();
+        revalidate();
+        repaint();
+    }
+    
+    private void focusProgrammerInput(Component[] components) {
+        for (Component comp : components) {
+            if (comp instanceof JTextField) {
+                comp.requestFocus();
+                return;
+            } else if (comp instanceof Container) {
+                focusProgrammerInput(((Container) comp).getComponents());
+            }
+        }
     }
     
     private void plotFunction() {
@@ -831,23 +1047,58 @@ public class Calculator extends JFrame implements ActionListener {
     }
     
     private void updateRightPanelContainer() {
-        // Clear the right panel container
+        // Clear the right panel container completely
         rightPanelContainer.removeAll();
         
-        // Add panels in order
-        if (historyVisible) {
-            rightPanelContainer.add(historyPanel, BorderLayout.WEST);
+        // Ensure all panels are removed from their current parents first
+        if (historyPanel.getParent() != null) {
+            historyPanel.getParent().remove(historyPanel);
         }
-        if (graphVisible) {
-            rightPanelContainer.add(graphPanel, BorderLayout.CENTER);
+        if (graphPanel.getParent() != null) {
+            graphPanel.getParent().remove(graphPanel);
+        }
+        if (programmerPanel.getParent() != null) {
+            programmerPanel.getParent().remove(programmerPanel);
         }
         
-        // If no panels are visible, add an empty panel to maintain layout
-        if (!historyVisible && !graphVisible) {
+        // Count visible panels
+        int visiblePanels = 0;
+        if (historyVisible) visiblePanels++;
+        if (graphVisible) visiblePanels++;
+        if (programmerVisible) visiblePanels++;
+        
+        if (visiblePanels == 0) {
+            // No panels visible - add empty panel
             JPanel emptyPanel = new JPanel();
             emptyPanel.setPreferredSize(new Dimension(0, 0));
             rightPanelContainer.add(emptyPanel, BorderLayout.CENTER);
+        } else if (visiblePanels == 1) {
+            // Single panel - use CENTER
+            if (historyVisible) {
+                rightPanelContainer.add(historyPanel, BorderLayout.CENTER);
+            } else if (graphVisible) {
+                rightPanelContainer.add(graphPanel, BorderLayout.CENTER);
+            } else if (programmerVisible) {
+                rightPanelContainer.add(programmerPanel, BorderLayout.CENTER);
+            }
+        } else {
+            // Multiple panels - use horizontal layout
+            JPanel multiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 5));
+            if (historyVisible) {
+                multiPanel.add(historyPanel);
+            }
+            if (graphVisible) {
+                multiPanel.add(graphPanel);
+            }
+            if (programmerVisible) {
+                multiPanel.add(programmerPanel);
+            }
+            rightPanelContainer.add(multiPanel, BorderLayout.CENTER);
         }
+        
+        // Force layout update
+        rightPanelContainer.revalidate();
+        rightPanelContainer.repaint();
     }
     
     private void updateWindowSize() {
@@ -864,8 +1115,187 @@ public class Calculator extends JFrame implements ActionListener {
         if (graphVisible) {
             width += 400; // Graph panel
         }
+        if (programmerVisible) {
+            width += 300; // Programmer panel
+        }
         
         setSize(width, height);
+    }
+    
+    private void setMode(String mode) {
+        currentMode = mode;
+        
+        // Update button colors
+        for (int i = 0; i < modeButtons.length; i++) {
+            if (modeButtons[i].getText().equals(mode)) {
+                modeButtons[i].setBackground(new Color(0, 100, 200));
+                modeButtons[i].setForeground(Color.WHITE);
+            } else {
+                modeButtons[i].setBackground(Color.LIGHT_GRAY);
+                modeButtons[i].setForeground(Color.BLACK);
+            }
+        }
+        
+        updateNumberSystemDisplay();
+    }
+    
+    private void handleProgrammerInput(String input) {
+        try {
+            long value = 0;
+            
+            switch (currentMode) {
+                case "DEC":
+                    value = Long.parseLong(input);
+                    break;
+                case "HEX":
+                    value = Long.parseLong(input, 16);
+                    break;
+                case "BIN":
+                    value = Long.parseLong(input, 2);
+                    break;
+                case "OCT":
+                    value = Long.parseLong(input, 8);
+                    break;
+            }
+            
+            // Apply bit size limitation
+            long maxValue = (1L << bitSize) - 1;
+            if (value > maxValue) {
+                value = value & maxValue; // Truncate to bit size
+            }
+            
+            updateNumberSystemDisplay(value);
+            
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Invalid input for " + currentMode + " mode", 
+                "Input Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void updateNumberSystemDisplay() {
+        updateNumberSystemDisplay(0);
+    }
+    
+    private void updateNumberSystemDisplay(long value) {
+        // Update all number system fields
+        numberSystemFields[0].setText(String.valueOf(value)); // DEC
+        numberSystemFields[1].setText(Long.toHexString(value).toUpperCase()); // HEX
+        numberSystemFields[2].setText(Long.toBinaryString(value)); // BIN
+        numberSystemFields[3].setText(Long.toOctalString(value)); // OCT
+        
+        // Update bit display
+        updateBitDisplay(value);
+    }
+    
+    private void updateBitDisplayLayout() {
+        bitDisplayPanel.removeAll();
+        
+        // Calculate grid layout based on bit size
+        int cols = Math.min(bitSize, 16); // Max 16 bits per row
+        int rows = (bitSize + cols - 1) / cols; // Ceiling division
+        
+        bitDisplayPanel.setLayout(new GridLayout(rows, cols, 2, 2));
+        
+        // Add only the relevant bit labels
+        for (int i = 0; i < bitSize; i++) {
+            bitLabels[i].setVisible(true);
+            bitDisplayPanel.add(bitLabels[i]);
+        }
+        
+        // Hide unused bit labels
+        for (int i = bitSize; i < 64; i++) {
+            bitLabels[i].setVisible(false);
+        }
+        
+        bitDisplayPanel.revalidate();
+        bitDisplayPanel.repaint();
+    }
+    
+    private void updateBitDisplay(long value) {
+        // Clear all bits first
+        for (int i = 0; i < 64; i++) {
+            bitLabels[i].setText("0");
+            bitLabels[i].setBackground(Color.WHITE);
+        }
+        
+        // Show only the relevant bits based on bit size
+        for (int i = 0; i < bitSize; i++) {
+            boolean bit = ((value >> (bitSize - 1 - i)) & 1) == 1;
+            bitLabels[i].setText(bit ? "1" : "0");
+            bitLabels[i].setBackground(bit ? Color.YELLOW : Color.WHITE);
+        }
+    }
+    
+    private void handleBitwiseOperation(String operation) {
+        try {
+            long value1 = getCurrentValue();
+            long value2 = 0;
+            
+            if (operation.equals("NOT")) {
+                long result = ~value1;
+                // Apply bit size mask
+                long mask = (1L << bitSize) - 1;
+                result = result & mask;
+                updateNumberSystemDisplay(result);
+            } else {
+                // For binary operations, we need a second value
+                String input = JOptionPane.showInputDialog(this, 
+                    "Enter second value for " + operation + " operation:");
+                if (input != null && !input.trim().isEmpty()) {
+                    value2 = parseValue(input);
+                    long result = 0;
+                    
+                    switch (operation) {
+                        case "AND":
+                            result = value1 & value2;
+                            break;
+                        case "OR":
+                            result = value1 | value2;
+                            break;
+                        case "XOR":
+                            result = value1 ^ value2;
+                            break;
+                        case "<<":
+                            result = value1 << value2;
+                            break;
+                        case ">>":
+                            result = value1 >> value2;
+                            break;
+                    }
+                    
+                    // Apply bit size mask
+                    long mask = (1L << bitSize) - 1;
+                    result = result & mask;
+                    updateNumberSystemDisplay(result);
+                }
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Error in bitwise operation: " + e.getMessage(), 
+                "Operation Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private long getCurrentValue() {
+        try {
+            return Long.parseLong(numberSystemFields[0].getText());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+    
+    private long parseValue(String input) {
+        switch (currentMode) {
+            case "DEC":
+                return Long.parseLong(input);
+            case "HEX":
+                return Long.parseLong(input, 16);
+            case "BIN":
+                return Long.parseLong(input, 2);
+            case "OCT":
+                return Long.parseLong(input, 8);
+            default:
+                return Long.parseLong(input);
+        }
     }
     
     // Inner class for graph canvas

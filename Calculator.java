@@ -62,11 +62,13 @@ public class Calculator extends JFrame implements ActionListener {
             operatorPanel.add(button);
         }
         
-        // Create bottom panel with 0 and equals
-        JPanel bottomPanel = new JPanel(new GridLayout(1, 2, 4, 4));
+        // Create bottom panel with 0, decimal, and equals
+        JPanel bottomPanel = new JPanel(new GridLayout(1, 3, 4, 4));
         JButton zeroButton = createStyledButton("0", false);
+        JButton decimalButton = createStyledButton(".", false);
         JButton equalsButton = createStyledButton("=", true);
         bottomPanel.add(zeroButton);
+        bottomPanel.add(decimalButton);
         bottomPanel.add(equalsButton);
         
         // Add panels to main panel
@@ -164,6 +166,10 @@ public class Calculator extends JFrame implements ActionListener {
                 if (keyChar >= '0' && keyChar <= '9') {
                     handleNumberInput(String.valueOf(keyChar));
                 }
+                // Decimal point
+                else if (keyChar == '.') {
+                    handleDecimalInput();
+                }
                 // Operation keys
                 else if (keyChar == '+' || keyChar == '-' || keyChar == '*' || keyChar == '/') {
                     handleOperatorInput(String.valueOf(keyChar));
@@ -197,6 +203,24 @@ public class Calculator extends JFrame implements ActionListener {
             display.setText(displayText);
         } else {
             updateDisplay();
+        }
+    }
+    
+    private void handleDecimalInput() {
+        if (operatorPressed) {
+            currentInput = "";
+            operatorPressed = false;
+        }
+        // Only add decimal point if current input doesn't already contain one
+        if (!currentInput.contains(".")) {
+            currentInput += ".";
+            // Show full expression when typing second number
+            if (!operator.isEmpty()) {
+                displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
+                display.setText(displayText);
+            } else {
+                updateDisplay();
+            }
         }
     }
     
@@ -257,6 +281,8 @@ public class Calculator extends JFrame implements ActionListener {
 
         if (command.matches("[0-9]")) {
             handleNumberInput(command);
+        } else if (command.equals(".")) {
+            handleDecimalInput();
         } else if (command.matches("[+\\-*/]")) {
             handleOperatorInput(command);
         } else if (command.equals("=")) {
@@ -290,9 +316,19 @@ public class Calculator extends JFrame implements ActionListener {
         // Check if number is too long (more than 10 digits)
         String numberStr = String.valueOf(number);
         
-        // Remove trailing zeros and decimal point if not needed
+        // For decimal numbers, ensure at least 6 decimal places precision
         if (numberStr.contains(".")) {
-            numberStr = numberStr.replaceAll("0+$", "").replaceAll("\\.$", "");
+            // Use DecimalFormat to ensure proper decimal precision
+            java.text.DecimalFormat df = new java.text.DecimalFormat("#.######");
+            numberStr = df.format(number);
+            
+            // Remove trailing zeros but keep at least one decimal place if it's a decimal number
+            if (numberStr.contains(".")) {
+                numberStr = numberStr.replaceAll("0+$", "");
+                if (numberStr.endsWith(".")) {
+                    numberStr = numberStr.substring(0, numberStr.length() - 1);
+                }
+            }
         }
         
         // If number is too long, use exponential notation

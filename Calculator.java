@@ -10,15 +10,16 @@ public class Calculator extends JFrame implements ActionListener {
     private double firstNumber = 0;
     private boolean operatorPressed = false;
     private String displayText = "";
+    private boolean degreesMode = true; // true for degrees, false for radians
 
     public Calculator() {
         setTitle("Calculator");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(350, 450);
+        setSize(500, 600);
         setLocationRelativeTo(null);
         setResizable(false); // Fixed size window
-        setMinimumSize(new Dimension(350, 450));
-        setMaximumSize(new Dimension(350, 450));
+        setMinimumSize(new Dimension(500, 600));
+        setMaximumSize(new Dimension(500, 600));
 
         // Create display - clearer and more readable
         display = new JTextField();
@@ -62,6 +63,19 @@ public class Calculator extends JFrame implements ActionListener {
             operatorPanel.add(button);
         }
         
+        // Create advanced functions panel
+        JPanel functionsPanel = new JPanel(new GridLayout(6, 2, 4, 4));
+        String[] functionButtons = {
+            "sin", "cos", "tan", "√",
+            "log", "ln", "x²", "x³",
+            "x^y", "1/x", "π", "e"
+        };
+        
+        for (String text : functionButtons) {
+            JButton button = createStyledButton(text, false);
+            functionsPanel.add(button);
+        }
+        
         // Create bottom panel with 0, decimal, and equals
         JPanel bottomPanel = new JPanel(new GridLayout(1, 3, 4, 4));
         JButton zeroButton = createStyledButton("0", false);
@@ -71,10 +85,15 @@ public class Calculator extends JFrame implements ActionListener {
         bottomPanel.add(decimalButton);
         bottomPanel.add(equalsButton);
         
+        // Create center panel with numbers and functions
+        JPanel centerPanel = new JPanel(new BorderLayout(5, 5));
+        centerPanel.add(numberPanel, BorderLayout.CENTER);
+        centerPanel.add(functionsPanel, BorderLayout.EAST);
+        
         // Add panels to main panel
         mainPanel.add(clearPanel, BorderLayout.NORTH);
-        mainPanel.add(numberPanel, BorderLayout.CENTER);
-        mainPanel.add(operatorPanel, BorderLayout.EAST);
+        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        mainPanel.add(operatorPanel, BorderLayout.WEST);
         mainPanel.add(bottomPanel, BorderLayout.SOUTH);
 
         // Add components to frame with padding
@@ -126,6 +145,11 @@ public class Calculator extends JFrame implements ActionListener {
             button.setBackground(new Color(220, 20, 60)); // Crimson red
             button.setForeground(Color.WHITE);
             button.setFocusPainted(false);
+        } else if (isFunctionButton(text)) {
+            // Function buttons - purple color
+            button.setBackground(new Color(128, 0, 128)); // Purple
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
         } else {
             // Number buttons - standard color
             button.setBackground(new Color(240, 240, 240)); // Light gray
@@ -145,6 +169,8 @@ public class Calculator extends JFrame implements ActionListener {
                     button.setBackground(new Color(255, 140, 0));
                 } else if (text.equals("C") || text.equals("CE") || text.equals("⌫")) {
                     button.setBackground(new Color(220, 20, 60));
+                } else if (isFunctionButton(text)) {
+                    button.setBackground(new Color(128, 0, 128));
                 } else {
                     button.setBackground(new Color(240, 240, 240));
                 }
@@ -152,6 +178,13 @@ public class Calculator extends JFrame implements ActionListener {
         });
         
         return button;
+    }
+    
+    private boolean isFunctionButton(String text) {
+        return text.equals("sin") || text.equals("cos") || text.equals("tan") || 
+               text.equals("√") || text.equals("log") || text.equals("ln") || 
+               text.equals("x²") || text.equals("x³") || text.equals("x^y") || 
+               text.equals("1/x") || text.equals("π") || text.equals("e");
     }
     
     private void setupKeyboardSupport() {
@@ -274,6 +307,67 @@ public class Calculator extends JFrame implements ActionListener {
             }
         }
     }
+    
+    private void handleFunction(String function) {
+        if (function.equals("x^y")) {
+            // Special handling for power function - set operator
+            if (!currentInput.isEmpty()) {
+                firstNumber = Double.parseDouble(currentInput);
+                operator = "^";
+                operatorPressed = true;
+                updateDisplay();
+            }
+        } else if (!currentInput.isEmpty()) {
+            try {
+                double inputValue = Double.parseDouble(currentInput);
+                double result = calculateFunction(function, inputValue);
+                displayResult(result);
+                currentInput = String.valueOf(result);
+                operator = "";
+                operatorPressed = false;
+            } catch (ArithmeticException ex) {
+                display.setText("Error: " + ex.getMessage());
+                currentInput = "";
+                operator = "";
+                operatorPressed = false;
+            }
+        } else if (function.equals("π")) {
+            currentInput = String.valueOf(Math.PI);
+            display.setText(currentInput);
+        } else if (function.equals("e")) {
+            currentInput = String.valueOf(Math.E);
+            display.setText(currentInput);
+        }
+    }
+    
+    private double calculateFunction(String function, double value) {
+        switch (function) {
+            case "sin":
+                return Math.sin(degreesMode ? Math.toRadians(value) : value);
+            case "cos":
+                return Math.cos(degreesMode ? Math.toRadians(value) : value);
+            case "tan":
+                return Math.tan(degreesMode ? Math.toRadians(value) : value);
+            case "√":
+                if (value < 0) throw new ArithmeticException("Square root of negative number");
+                return Math.sqrt(value);
+            case "log":
+                if (value <= 0) throw new ArithmeticException("Logarithm of non-positive number");
+                return Math.log10(value);
+            case "ln":
+                if (value <= 0) throw new ArithmeticException("Natural log of non-positive number");
+                return Math.log(value);
+            case "x²":
+                return value * value;
+            case "x³":
+                return value * value * value;
+            case "1/x":
+                if (value == 0) throw new ArithmeticException("Division by zero");
+                return 1.0 / value;
+            default:
+                return value;
+        }
+    }
 
     @Override
     public void actionPerformed(ActionEvent e) {
@@ -283,7 +377,7 @@ public class Calculator extends JFrame implements ActionListener {
             handleNumberInput(command);
         } else if (command.equals(".")) {
             handleDecimalInput();
-        } else if (command.matches("[+\\-*/]")) {
+        } else if (command.matches("[+\\-*/^]")) {
             handleOperatorInput(command);
         } else if (command.equals("=")) {
             handleEquals();
@@ -293,6 +387,8 @@ public class Calculator extends JFrame implements ActionListener {
             handleClearEntry();
         } else if (command.equals("⌫")) {
             handleBackspace();
+        } else if (isFunctionButton(command)) {
+            handleFunction(command);
         }
     }
 
@@ -352,6 +448,8 @@ public class Calculator extends JFrame implements ActionListener {
                     throw new ArithmeticException("Division by zero");
                 }
                 return first / second;
+            case "^":
+                return Math.pow(first, second);
             default:
                 return 0;
         }

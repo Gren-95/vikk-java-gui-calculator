@@ -32,13 +32,20 @@ public class Calculator extends JFrame implements ActionListener {
         // Create main button panel with proper layout
         JPanel mainPanel = new JPanel(new BorderLayout(5, 5));
         
-        // Create number panel (3x4 grid)
-        JPanel numberPanel = new JPanel(new GridLayout(4, 3, 5, 5));
+        // Create clear buttons panel (top row)
+        JPanel clearPanel = new JPanel(new GridLayout(1, 3, 4, 4));
+        String[] clearButtons = {"C", "CE", "⌫"};
+        for (String text : clearButtons) {
+            JButton button = createStyledButton(text, false);
+            clearPanel.add(button);
+        }
+        
+        // Create number panel (3x3 grid for numbers)
+        JPanel numberPanel = new JPanel(new GridLayout(3, 3, 4, 4));
         String[] numberButtons = {
-            "7", "8", "9",
-            "4", "5", "6", 
             "1", "2", "3",
-            "0"
+            "4", "5", "6",
+            "7", "8", "9"
         };
         
         for (String text : numberButtons) {
@@ -47,7 +54,7 @@ public class Calculator extends JFrame implements ActionListener {
         }
         
         // Create operator panel (right side)
-        JPanel operatorPanel = new JPanel(new GridLayout(4, 1, 5, 5));
+        JPanel operatorPanel = new JPanel(new GridLayout(4, 1, 4, 4));
         String[] operatorButtons = {"/", "*", "-", "+"};
         
         for (String text : operatorButtons) {
@@ -55,13 +62,18 @@ public class Calculator extends JFrame implements ActionListener {
             operatorPanel.add(button);
         }
         
-        // Create equals button (larger and distinctive)
+        // Create bottom panel with 0 and equals
+        JPanel bottomPanel = new JPanel(new GridLayout(1, 2, 4, 4));
+        JButton zeroButton = createStyledButton("0", false);
         JButton equalsButton = createStyledButton("=", true);
+        bottomPanel.add(zeroButton);
+        bottomPanel.add(equalsButton);
         
         // Add panels to main panel
+        mainPanel.add(clearPanel, BorderLayout.NORTH);
         mainPanel.add(numberPanel, BorderLayout.CENTER);
         mainPanel.add(operatorPanel, BorderLayout.EAST);
-        mainPanel.add(equalsButton, BorderLayout.SOUTH);
+        mainPanel.add(bottomPanel, BorderLayout.SOUTH);
 
         // Add components to frame with padding
         setLayout(new BorderLayout(10, 10));
@@ -77,6 +89,9 @@ public class Calculator extends JFrame implements ActionListener {
         remove(mainPanel);
         add(display, BorderLayout.NORTH);
         add(paddingPanel, BorderLayout.CENTER);
+        
+        // Add keyboard support
+        setupKeyboardSupport();
 
         setVisible(true);
     }
@@ -85,6 +100,12 @@ public class Calculator extends JFrame implements ActionListener {
         JButton button = new JButton(text);
         button.setFont(new Font("Arial", Font.BOLD, isEquals ? 20 : 16));
         button.addActionListener(this);
+        
+        // Handle empty buttons (invisible spacers)
+        if (text.isEmpty()) {
+            button.setVisible(false);
+            return button;
+        }
         
         // Visual styling
         if (isEquals) {
@@ -96,6 +117,11 @@ public class Calculator extends JFrame implements ActionListener {
         } else if (text.matches("[+\\-*/]")) {
             // Operator buttons - different color
             button.setBackground(new Color(255, 140, 0)); // Dark orange
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
+        } else if (text.equals("C") || text.equals("CE") || text.equals("⌫")) {
+            // Clear and backspace buttons - red color
+            button.setBackground(new Color(220, 20, 60)); // Crimson red
             button.setForeground(Color.WHITE);
             button.setFocusPainted(false);
         } else {
@@ -115,6 +141,8 @@ public class Calculator extends JFrame implements ActionListener {
                     button.setBackground(new Color(70, 130, 180));
                 } else if (text.matches("[+\\-*/]")) {
                     button.setBackground(new Color(255, 140, 0));
+                } else if (text.equals("C") || text.equals("CE") || text.equals("⌫")) {
+                    button.setBackground(new Color(220, 20, 60));
                 } else {
                     button.setBackground(new Color(240, 240, 240));
                 }
@@ -122,6 +150,29 @@ public class Calculator extends JFrame implements ActionListener {
         });
         
         return button;
+    }
+    
+    private void setupKeyboardSupport() {
+        // Make the frame focusable to receive key events
+        setFocusable(true);
+        addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_BACK_SPACE) {
+                    handleBackspace();
+                }
+            }
+        });
+    }
+    
+    private void handleBackspace() {
+        if (!currentInput.isEmpty()) {
+            currentInput = currentInput.substring(0, currentInput.length() - 1);
+            if (currentInput.isEmpty()) {
+                display.setText("0");
+            } else {
+                updateDisplay();
+            }
+        }
     }
 
     @Override
@@ -134,7 +185,13 @@ public class Calculator extends JFrame implements ActionListener {
                 operatorPressed = false;
             }
             currentInput += command;
-            updateDisplay();
+            // Show full expression when typing second number
+            if (!operator.isEmpty()) {
+                displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
+                display.setText(displayText);
+            } else {
+                updateDisplay();
+            }
         } else if (command.matches("[+\\-*/]")) {
             if (!currentInput.isEmpty()) {
                 firstNumber = Double.parseDouble(currentInput);
@@ -158,13 +215,27 @@ public class Calculator extends JFrame implements ActionListener {
                     operatorPressed = false;
                 }
             }
+        } else if (command.equals("C")) {
+            // Clear all - reset everything
+            currentInput = "";
+            firstNumber = 0;
+            operator = "";
+            operatorPressed = false;
+            display.setText("0");
+        } else if (command.equals("CE")) {
+            // Clear entry - clear current input only
+            currentInput = "";
+            display.setText("0");
+        } else if (command.equals("⌫")) {
+            // Backspace - delete last digit
+            handleBackspace();
         }
     }
 
     private void updateDisplay() {
         if (operatorPressed && !operator.isEmpty()) {
-            // Show first number, operator, and current input
-            displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
+            // Show first number and operator, but not current input yet
+            displayText = formatNumber(firstNumber) + " " + operator;
         } else {
             // Show only current input
             displayText = currentInput.isEmpty() ? "0" : currentInput;

@@ -1,12 +1,23 @@
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.*;
 
 public class Calculator extends JFrame implements ActionListener {
@@ -53,6 +64,30 @@ public class Calculator extends JFrame implements ActionListener {
     private String currentMode = "DEC";
     private int bitSize = 32;
     private boolean programmerVisible = false;
+    
+    // Currency converter functionality
+    private JPanel currencyPanel;
+    private JComboBox<String> fromCurrencyCombo;
+    private JComboBox<String> toCurrencyCombo;
+    private JTextField amountField;
+    private JLabel resultLabel;
+    private JLabel lastUpdateLabel;
+    private JButton swapButton;
+    private JButton updateRatesButton;
+    private JList<String> favoritesList;
+    private JList<String> currencyHistoryList;
+    private JComboBox<String> dateCombo;
+    private JCheckBox offlineModeCheckbox;
+    private Map<String, Double> exchangeRates = new HashMap<>();
+    private Map<String, String> currencyNames = new HashMap<>();
+    private List<String> conversionHistory = new ArrayList<>();
+    private List<String> favoriteCurrencies = new ArrayList<>();
+    private String baseCurrency = "USD";
+    private boolean currencyVisible = false;
+    private long lastUpdateTime = 0;
+    
+    // Text field focus functionality
+    private JTextField currentFocusedField = null;
 
     public Calculator() {
         setTitle("Calculator");
@@ -71,57 +106,63 @@ public class Calculator extends JFrame implements ActionListener {
         display.setBackground(Color.WHITE);
         display.setBorder(BorderFactory.createLoweredBevelBorder());
         display.setText("0");
+        
+        // Add focus listener for virtual keyboard
+        display.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                currentFocusedField = display;
+            }
+        });
 
         // Create main button panel with proper layout
         JPanel mainPanel = new JPanel(new BorderLayout(5, 5));
         
-        // Create toggle buttons panel (top row)
-        JPanel togglePanel = new JPanel(new GridLayout(1, 4, 4, 4));
-        String[] toggleButtons = {"History", "Scientific", "Graph", "Programmer"};
-        for (String text : toggleButtons) {
-            JButton button = new JButton(text);
-            button.setFont(new Font("Arial", Font.BOLD, 16));
-            
-            if (text.equals("History")) {
-                button.setBackground(new Color(34, 139, 34)); // Forest green
-                button.setForeground(Color.WHITE);
-                button.addActionListener(e -> toggleHistory());
-            } else if (text.equals("Scientific")) {
-                button.setBackground(new Color(128, 0, 128)); // Purple
-                button.setForeground(Color.WHITE);
-                button.addActionListener(e -> toggleScientific());
-            } else if (text.equals("Graph")) {
-                button.setBackground(new Color(128, 0, 128)); // Purple
-                button.setForeground(Color.WHITE);
-                button.addActionListener(e -> toggleGraph());
-            } else if (text.equals("Programmer")) {
-                button.setBackground(new Color(255, 140, 0)); // Dark orange
-                button.setForeground(Color.WHITE);
-                button.addActionListener(e -> toggleProgrammer());
-            }
-            
-            // Add visual feedback
-            button.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    button.setBackground(button.getBackground().darker());
-                }
-                @Override
-                public void mouseReleased(MouseEvent e) {
-                    button.setBackground(button.getBackground().brighter());
-                }
-            });
-            
-            togglePanel.add(button);
-        }
+        // Create toggle buttons panel (top row) with icons
+        JPanel togglePanel = new JPanel(new GridLayout(1, 5, 4, 4));
         
-        // Create clear buttons panel (second row)
+        // History button with clock icon
+        JButton historyButton = createIconButton("🕒", "History", new Color(34, 139, 34));
+        historyButton.addActionListener(e -> toggleHistory());
+        togglePanel.add(historyButton);
+        
+        // Scientific button with function icon
+        JButton scientificButton = createIconButton("ƒ", "Scientific", new Color(128, 0, 128));
+        scientificButton.addActionListener(e -> toggleScientific());
+        togglePanel.add(scientificButton);
+        
+        // Graph button with chart icon
+        JButton graphButton = createIconButton("📊", "Graph", new Color(128, 0, 128));
+        graphButton.addActionListener(e -> toggleGraph());
+        togglePanel.add(graphButton);
+        
+        // Programmer button with code icon
+        JButton programmerButton = createIconButton("</>", "Programmer", new Color(255, 140, 0));
+        programmerButton.addActionListener(e -> toggleProgrammer());
+        togglePanel.add(programmerButton);
+        
+        // Currency button with money icon
+        JButton currencyButton = createIconButton("💰", "Currency", new Color(0, 150, 0));
+        currencyButton.addActionListener(e -> toggleCurrency());
+        togglePanel.add(currencyButton);
+        
+        // Create clear buttons panel (second row) with icons
         JPanel clearPanel = new JPanel(new GridLayout(1, 3, 4, 4));
-        String[] clearButtons = {"C", "CE", "⌫"};
-        for (String text : clearButtons) {
-            JButton button = createStyledButton(text, false);
-            clearPanel.add(button);
-        }
+        
+        // Clear All button
+        JButton clearAllButton = createIconButton("C", "Clear All", new Color(220, 20, 60));
+        clearAllButton.addActionListener(e -> handleClearAll());
+        clearPanel.add(clearAllButton);
+        
+        // Clear Entry button
+        JButton clearEntryButton = createIconButton("CE", "Clear Entry", new Color(220, 20, 60));
+        clearEntryButton.addActionListener(e -> handleClearEntry());
+        clearPanel.add(clearEntryButton);
+        
+        // Backspace button
+        JButton backspaceButton = createIconButton("⌫", "Backspace", new Color(220, 20, 60));
+        backspaceButton.addActionListener(e -> handleBackspace());
+        clearPanel.add(backspaceButton);
         
         // Create number panel (3x3 grid for numbers)
         JPanel numberPanel = new JPanel(new GridLayout(3, 3, 4, 4));
@@ -196,6 +237,9 @@ public class Calculator extends JFrame implements ActionListener {
         
         // Create programmer panel (hidden by default)
         createProgrammerPanel();
+        
+        // Create currency panel (hidden by default)
+        createCurrencyPanel();
         
         // Add components to frame with padding
         setLayout(new BorderLayout(10, 10));
@@ -506,6 +550,13 @@ public class Calculator extends JFrame implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         String command = e.getActionCommand();
 
+        // If a text field is focused, type into it instead of calculator logic
+        if (currentFocusedField != null && currentFocusedField != display) {
+            handleTextFieldInput(command);
+            return;
+        }
+
+        // Otherwise, use normal calculator logic
         if (command.matches("[0-9]")) {
             handleNumberInput(command);
         } else if (command.equals(".")) {
@@ -526,8 +577,58 @@ public class Calculator extends JFrame implements ActionListener {
             toggleScientific();
         } else if (command.equals("Graph")) {
             toggleGraph();
+        } else if (command.equals("Programmer")) {
+            toggleProgrammer();
+        } else if (command.equals("Currency")) {
+            toggleCurrency();
         } else if (isFunctionButton(command)) {
             handleFunction(command);
+        }
+    }
+    
+    private void handleTextFieldInput(String command) {
+        if (currentFocusedField == null) return;
+        
+        switch (command) {
+            case "0": case "1": case "2": case "3": case "4":
+            case "5": case "6": case "7": case "8": case "9":
+                insertTextAtCaret(command);
+                break;
+            case ".":
+                insertTextAtCaret(".");
+                break;
+            case "+":
+                insertTextAtCaret("+");
+                break;
+            case "-":
+                insertTextAtCaret("-");
+                break;
+            case "*":
+                insertTextAtCaret("*");
+                break;
+            case "/":
+                insertTextAtCaret("/");
+                break;
+            case "⌫":
+                // Backspace functionality
+                String currentText = currentFocusedField.getText();
+                int caretPosition = currentFocusedField.getCaretPosition();
+                if (caretPosition > 0) {
+                    String newText = currentText.substring(0, caretPosition - 1) + 
+                                   currentText.substring(caretPosition);
+                    currentFocusedField.setText(newText);
+                    currentFocusedField.setCaretPosition(caretPosition - 1);
+                }
+                break;
+            case "C":
+            case "CE":
+                currentFocusedField.setText("");
+                break;
+            case "=":
+                // Trigger action event for the field
+                currentFocusedField.dispatchEvent(new ActionEvent(currentFocusedField, 
+                    ActionEvent.ACTION_PERFORMED, ""));
+                break;
         }
     }
 
@@ -858,6 +959,12 @@ public class Calculator extends JFrame implements ActionListener {
                 programmerInput.setText("");
             }
         });
+        programmerInput.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                currentFocusedField = programmerInput;
+            }
+        });
         
         // Add keyboard support for programmer input
         programmerInput.addKeyListener(new KeyAdapter() {
@@ -896,6 +1003,195 @@ public class Calculator extends JFrame implements ActionListener {
         programmerPanel.setVisible(false);
     }
     
+    private void createCurrencyPanel() {
+        currencyPanel = new JPanel(new BorderLayout(5, 5));
+        currencyPanel.setPreferredSize(new Dimension(350, 600));
+        currencyPanel.setBorder(BorderFactory.createTitledBorder("Currency Converter"));
+        
+        // Initialize currency data
+        initializeCurrencyData();
+        
+        // Main conversion panel
+        JPanel conversionPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        
+        // Amount input
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
+        conversionPanel.add(new JLabel("Amount:"), gbc);
+        
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2;
+        amountField = new JTextField("1.00");
+        amountField.setFont(new Font("Arial", Font.PLAIN, 14));
+        amountField.addActionListener(e -> performConversion());
+        amountField.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                currentFocusedField = amountField;
+            }
+        });
+        conversionPanel.add(amountField, gbc);
+        
+        // From currency
+        gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 1;
+        conversionPanel.add(new JLabel("From:"), gbc);
+        
+        gbc.gridx = 1; gbc.gridy = 2;
+        fromCurrencyCombo = new JComboBox<>(getCurrencyList());
+        fromCurrencyCombo.setSelectedItem("USD");
+        fromCurrencyCombo.addActionListener(e -> performConversion());
+        conversionPanel.add(fromCurrencyCombo, gbc);
+        
+        // Swap button
+        gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 2;
+        swapButton = new JButton("⇄ Swap");
+        swapButton.setBackground(new Color(70, 130, 180));
+        swapButton.setForeground(Color.WHITE);
+        swapButton.addActionListener(e -> swapCurrencies());
+        conversionPanel.add(swapButton, gbc);
+        
+        // To currency
+        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 1;
+        conversionPanel.add(new JLabel("To:"), gbc);
+        
+        gbc.gridx = 1; gbc.gridy = 4;
+        toCurrencyCombo = new JComboBox<>(getCurrencyList());
+        toCurrencyCombo.setSelectedItem("EUR");
+        toCurrencyCombo.addActionListener(e -> performConversion());
+        conversionPanel.add(toCurrencyCombo, gbc);
+        
+        // Result
+        gbc.gridx = 0; gbc.gridy = 5; gbc.gridwidth = 2;
+        conversionPanel.add(new JLabel("Result:"), gbc);
+        
+        gbc.gridx = 0; gbc.gridy = 6; gbc.gridwidth = 2;
+        resultLabel = new JLabel("0.00 EUR");
+        resultLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        resultLabel.setBorder(BorderFactory.createLoweredBevelBorder());
+        conversionPanel.add(resultLabel, gbc);
+        
+        // Update rates button
+        gbc.gridx = 0; gbc.gridy = 7; gbc.gridwidth = 2;
+        updateRatesButton = new JButton("Update Rates");
+        updateRatesButton.setBackground(new Color(34, 139, 34));
+        updateRatesButton.setForeground(Color.WHITE);
+        updateRatesButton.addActionListener(e -> loadExchangeRates());
+        conversionPanel.add(updateRatesButton, gbc);
+        
+        // Last update label
+        gbc.gridx = 0; gbc.gridy = 8; gbc.gridwidth = 2;
+        lastUpdateLabel = new JLabel("Last update: Never");
+        lastUpdateLabel.setFont(new Font("Arial", Font.ITALIC, 10));
+        conversionPanel.add(lastUpdateLabel, gbc);
+        
+        // Offline mode checkbox
+        gbc.gridx = 0; gbc.gridy = 9; gbc.gridwidth = 2;
+        offlineModeCheckbox = new JCheckBox("Offline Mode");
+        offlineModeCheckbox.addActionListener(e -> toggleOfflineMode());
+        conversionPanel.add(offlineModeCheckbox, gbc);
+        
+        // Date selection for historical rates
+        gbc.gridx = 0; gbc.gridy = 10; gbc.gridwidth = 2;
+        conversionPanel.add(new JLabel("Historical Date:"), gbc);
+        
+        gbc.gridx = 0; gbc.gridy = 11; gbc.gridwidth = 2;
+        dateCombo = new JComboBox<>(getDateOptions());
+        dateCombo.setSelectedItem("Today");
+        dateCombo.addActionListener(e -> loadHistoricalRates());
+        conversionPanel.add(dateCombo, gbc);
+        
+        // Favorites panel
+        JPanel favoritesPanel = new JPanel(new BorderLayout());
+        favoritesPanel.setBorder(BorderFactory.createTitledBorder("Favorites"));
+        favoritesList = new JList<>();
+        favoritesList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        favoritesList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                String selected = favoritesList.getSelectedValue();
+                if (selected != null) {
+                    fromCurrencyCombo.setSelectedItem(selected);
+                    performConversion();
+                }
+            }
+        });
+        JScrollPane favoritesScroll = new JScrollPane(favoritesList);
+        favoritesScroll.setPreferredSize(new Dimension(150, 100));
+        favoritesPanel.add(favoritesScroll, BorderLayout.CENTER);
+        
+        JButton addFavoriteButton = new JButton("Add to Favorites");
+        addFavoriteButton.addActionListener(e -> addToFavorites());
+        favoritesPanel.add(addFavoriteButton, BorderLayout.SOUTH);
+        
+        // History panel
+        JPanel historyPanel = new JPanel(new BorderLayout());
+        historyPanel.setBorder(BorderFactory.createTitledBorder("Conversion History"));
+        currencyHistoryList = new JList<>();
+        JScrollPane historyScroll = new JScrollPane(currencyHistoryList);
+        historyScroll.setPreferredSize(new Dimension(150, 100));
+        historyPanel.add(historyScroll, BorderLayout.CENTER);
+        
+        JButton clearHistoryButton = new JButton("Clear History");
+        clearHistoryButton.addActionListener(e -> clearCurrencyHistory());
+        historyPanel.add(clearHistoryButton, BorderLayout.SOUTH);
+        
+        // Side panel for favorites and history
+        JPanel sidePanel = new JPanel(new BorderLayout());
+        sidePanel.add(favoritesPanel, BorderLayout.NORTH);
+        sidePanel.add(historyPanel, BorderLayout.SOUTH);
+        
+        // Add all panels
+        currencyPanel.add(conversionPanel, BorderLayout.CENTER);
+        currencyPanel.add(sidePanel, BorderLayout.EAST);
+        
+        // Initially hidden
+        currencyPanel.setVisible(false);
+    }
+    
+    private void insertTextAtCaret(String text) {
+        if (currentFocusedField != null) {
+            String currentText = currentFocusedField.getText();
+            int caretPosition = currentFocusedField.getCaretPosition();
+            
+            String newText = currentText.substring(0, caretPosition) + 
+                           text + 
+                           currentText.substring(caretPosition);
+            currentFocusedField.setText(newText);
+            currentFocusedField.setCaretPosition(caretPosition + text.length());
+        }
+    }
+    
+    private JButton createIconButton(String icon, String tooltip, Color backgroundColor) {
+        JButton button = new JButton(icon);
+        button.setFont(new Font("Arial", Font.BOLD, 18));
+        button.setBackground(backgroundColor);
+        button.setForeground(Color.WHITE);
+        button.setToolTipText(tooltip);
+        button.setPreferredSize(new Dimension(50, 40));
+        button.setFocusPainted(false);
+        
+        // Add visual feedback
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                button.setBackground(button.getBackground().darker());
+            }
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                button.setBackground(button.getBackground().brighter());
+            }
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                button.setBackground(button.getBackground().brighter());
+            }
+            @Override
+            public void mouseExited(MouseEvent e) {
+                button.setBackground(backgroundColor);
+            }
+        });
+        
+        return button;
+    }
+    
     private void toggleGraph() {
         graphVisible = !graphVisible;
         graphPanel.setVisible(graphVisible);
@@ -915,6 +1211,24 @@ public class Calculator extends JFrame implements ActionListener {
         
         // Update right panel container
         updateRightPanelContainer();
+        
+        // Adjust window size based on what panels are visible
+        updateWindowSize();
+        revalidate();
+        repaint();
+    }
+    
+    private void toggleCurrency() {
+        currencyVisible = !currencyVisible;
+        currencyPanel.setVisible(currencyVisible);
+        
+        // Update right panel container
+        updateRightPanelContainer();
+        
+        // Load exchange rates when panel becomes visible
+        if (currencyVisible) {
+            loadExchangeRates();
+        }
         
         // Adjust window size based on what panels are visible
         updateWindowSize();
@@ -1066,6 +1380,7 @@ public class Calculator extends JFrame implements ActionListener {
         if (historyVisible) visiblePanels++;
         if (graphVisible) visiblePanels++;
         if (programmerVisible) visiblePanels++;
+        if (currencyVisible) visiblePanels++;
         
         if (visiblePanels == 0) {
             // No panels visible - add empty panel
@@ -1080,6 +1395,8 @@ public class Calculator extends JFrame implements ActionListener {
                 rightPanelContainer.add(graphPanel, BorderLayout.CENTER);
             } else if (programmerVisible) {
                 rightPanelContainer.add(programmerPanel, BorderLayout.CENTER);
+            } else if (currencyVisible) {
+                rightPanelContainer.add(currencyPanel, BorderLayout.CENTER);
             }
         } else {
             // Multiple panels - use horizontal layout
@@ -1092,6 +1409,9 @@ public class Calculator extends JFrame implements ActionListener {
             }
             if (programmerVisible) {
                 multiPanel.add(programmerPanel);
+            }
+            if (currencyVisible) {
+                multiPanel.add(currencyPanel);
             }
             rightPanelContainer.add(multiPanel, BorderLayout.CENTER);
         }
@@ -1118,8 +1438,220 @@ public class Calculator extends JFrame implements ActionListener {
         if (programmerVisible) {
             width += 300; // Programmer panel
         }
+        if (currencyVisible) {
+            width += 350; // Currency panel
+        }
         
         setSize(width, height);
+    }
+    
+    private void initializeCurrencyData() {
+        // Initialize 20+ major world currencies
+        currencyNames.put("USD", "US Dollar");
+        currencyNames.put("EUR", "Euro");
+        currencyNames.put("GBP", "British Pound");
+        currencyNames.put("JPY", "Japanese Yen");
+        currencyNames.put("CHF", "Swiss Franc");
+        currencyNames.put("CAD", "Canadian Dollar");
+        currencyNames.put("AUD", "Australian Dollar");
+        currencyNames.put("NZD", "New Zealand Dollar");
+        currencyNames.put("SEK", "Swedish Krona");
+        currencyNames.put("NOK", "Norwegian Krone");
+        currencyNames.put("DKK", "Danish Krone");
+        currencyNames.put("PLN", "Polish Zloty");
+        currencyNames.put("CZK", "Czech Koruna");
+        currencyNames.put("HUF", "Hungarian Forint");
+        currencyNames.put("RUB", "Russian Ruble");
+        currencyNames.put("CNY", "Chinese Yuan");
+        currencyNames.put("INR", "Indian Rupee");
+        currencyNames.put("BRL", "Brazilian Real");
+        currencyNames.put("MXN", "Mexican Peso");
+        currencyNames.put("ZAR", "South African Rand");
+        currencyNames.put("KRW", "South Korean Won");
+        currencyNames.put("SGD", "Singapore Dollar");
+        currencyNames.put("HKD", "Hong Kong Dollar");
+        currencyNames.put("TRY", "Turkish Lira");
+        currencyNames.put("AED", "UAE Dirham");
+        
+        // Initialize with default rates (will be updated from API)
+        for (String currency : currencyNames.keySet()) {
+            exchangeRates.put(currency, 1.0);
+        }
+    }
+    
+    private String[] getCurrencyList() {
+        return currencyNames.keySet().toArray(new String[0]);
+    }
+    
+    private String[] getDateOptions() {
+        return new String[]{"Today", "Yesterday", "1 week ago", "1 month ago", "3 months ago", "6 months ago", "1 year ago"};
+    }
+    
+    private void loadExchangeRates() {
+        if (offlineModeCheckbox.isSelected()) {
+            return; // Don't update in offline mode
+        }
+        
+        SwingUtilities.invokeLater(() -> {
+            updateRatesButton.setText("Updating...");
+            updateRatesButton.setEnabled(false);
+        });
+        
+        // Use a free API (exchangerate-api.com)
+        new Thread(() -> {
+            try {
+                String url = "https://api.exchangerate-api.com/v4/latest/" + baseCurrency;
+                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(10000);
+                
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+                reader.close();
+                
+                // Parse JSON response (simplified parsing)
+                parseExchangeRates(response.toString());
+                
+                SwingUtilities.invokeLater(() -> {
+                    lastUpdateTime = System.currentTimeMillis();
+                    updateLastUpdateLabel();
+                    performConversion();
+                    updateRatesButton.setText("Update Rates");
+                    updateRatesButton.setEnabled(true);
+                });
+                
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(this, 
+                        "Failed to update exchange rates: " + e.getMessage() + 
+                        "\nUsing cached rates if available.", 
+                        "Update Error", JOptionPane.WARNING_MESSAGE);
+                    updateRatesButton.setText("Update Rates");
+                    updateRatesButton.setEnabled(true);
+                });
+            }
+        }).start();
+    }
+    
+    private void parseExchangeRates(String jsonResponse) {
+        try {
+            // Simple JSON parsing for rates
+            String ratesSection = jsonResponse.substring(jsonResponse.indexOf("\"rates\":") + 8);
+            ratesSection = ratesSection.substring(0, ratesSection.indexOf("}"));
+            
+            for (String currency : currencyNames.keySet()) {
+                String pattern = "\"" + currency + "\":";
+                int start = ratesSection.indexOf(pattern);
+                if (start != -1) {
+                    start += pattern.length();
+                    int end = ratesSection.indexOf(",", start);
+                    if (end == -1) end = ratesSection.indexOf("}", start);
+                    if (end != -1) {
+                        String rateStr = ratesSection.substring(start, end).trim();
+                        double rate = Double.parseDouble(rateStr);
+                        exchangeRates.put(currency, rate);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // If parsing fails, use default rates
+            System.err.println("Failed to parse exchange rates: " + e.getMessage());
+        }
+    }
+    
+    private void updateLastUpdateLabel() {
+        if (lastUpdateTime > 0) {
+            SimpleDateFormat sdf = new SimpleDateFormat("MMM dd, yyyy HH:mm");
+            lastUpdateLabel.setText("Last update: " + sdf.format(new Date(lastUpdateTime)));
+        } else {
+            lastUpdateLabel.setText("Last update: Never");
+        }
+    }
+    
+    private void performConversion() {
+        try {
+            double amount = Double.parseDouble(amountField.getText());
+            String fromCurrency = (String) fromCurrencyCombo.getSelectedItem();
+            String toCurrency = (String) toCurrencyCombo.getSelectedItem();
+            
+            if (fromCurrency.equals(toCurrency)) {
+                resultLabel.setText(amount + " " + toCurrency);
+                return;
+            }
+            
+            double fromRate = exchangeRates.getOrDefault(fromCurrency, 1.0);
+            double toRate = exchangeRates.getOrDefault(toCurrency, 1.0);
+            
+            // Convert to base currency first, then to target currency
+            double baseAmount = amount / fromRate;
+            double result = baseAmount * toRate;
+            
+            DecimalFormat df = new DecimalFormat("#,##0.00");
+            resultLabel.setText(df.format(result) + " " + toCurrency);
+            
+            // Add to history
+            String historyEntry = amount + " " + fromCurrency + " = " + df.format(result) + " " + toCurrency;
+            addToConversionHistory(historyEntry);
+            
+        } catch (NumberFormatException e) {
+            resultLabel.setText("Invalid amount");
+        }
+    }
+    
+    private void swapCurrencies() {
+        String from = (String) fromCurrencyCombo.getSelectedItem();
+        String to = (String) toCurrencyCombo.getSelectedItem();
+        fromCurrencyCombo.setSelectedItem(to);
+        toCurrencyCombo.setSelectedItem(from);
+        performConversion();
+    }
+    
+    private void toggleOfflineMode() {
+        if (offlineModeCheckbox.isSelected()) {
+            updateRatesButton.setEnabled(false);
+            updateRatesButton.setText("Offline Mode");
+        } else {
+            updateRatesButton.setEnabled(true);
+            updateRatesButton.setText("Update Rates");
+            loadExchangeRates();
+        }
+    }
+    
+    private void loadHistoricalRates() {
+        // For now, just use current rates
+        // In a real implementation, this would fetch historical data
+        performConversion();
+    }
+    
+    private void addToFavorites() {
+        String selected = (String) fromCurrencyCombo.getSelectedItem();
+        if (selected != null && !favoriteCurrencies.contains(selected)) {
+            favoriteCurrencies.add(selected);
+            updateFavoritesList();
+        }
+    }
+    
+    private void updateFavoritesList() {
+        favoritesList.setListData(favoriteCurrencies.toArray(new String[0]));
+    }
+    
+    private void addToConversionHistory(String entry) {
+        conversionHistory.add(0, entry);
+        if (conversionHistory.size() > 50) {
+            conversionHistory.remove(conversionHistory.size() - 1);
+        }
+        currencyHistoryList.setListData(conversionHistory.toArray(new String[0]));
+    }
+    
+    private void clearCurrencyHistory() {
+        conversionHistory.clear();
+        currencyHistoryList.setListData(new String[0]);
     }
     
     private void setMode(String mode) {

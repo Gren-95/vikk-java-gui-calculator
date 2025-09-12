@@ -86,6 +86,13 @@ public class Calculator extends JFrame implements ActionListener {
     private boolean currencyVisible = false;
     private long lastUpdateTime = 0;
     
+    // Toggle button references
+    private JButton historyButton;
+    private JButton scientificButton;
+    private JButton graphButton;
+    private JButton programmerButton;
+    private JButton currencyButton;
+    
     // Text field focus functionality
     private JTextField currentFocusedField = null;
 
@@ -122,27 +129,27 @@ public class Calculator extends JFrame implements ActionListener {
         JPanel togglePanel = new JPanel(new GridLayout(1, 5, 4, 4));
         
         // History button with clock icon
-        JButton historyButton = createIconButton("🕒", "History", new Color(34, 139, 34));
+        historyButton = createIconButton("🕒", "History", new Color(34, 139, 34));
         historyButton.addActionListener(e -> toggleHistory());
         togglePanel.add(historyButton);
         
         // Scientific button with function icon
-        JButton scientificButton = createIconButton("ƒ", "Scientific", new Color(128, 0, 128));
+        scientificButton = createIconButton("ƒ", "Scientific", new Color(128, 0, 128));
         scientificButton.addActionListener(e -> toggleScientific());
         togglePanel.add(scientificButton);
         
         // Graph button with chart icon
-        JButton graphButton = createIconButton("📊", "Graph", new Color(128, 0, 128));
+        graphButton = createIconButton("📊", "Graph", new Color(128, 0, 128));
         graphButton.addActionListener(e -> toggleGraph());
         togglePanel.add(graphButton);
         
         // Programmer button with code icon
-        JButton programmerButton = createIconButton("</>", "Programmer", new Color(255, 140, 0));
+        programmerButton = createIconButton("</>", "Programmer", new Color(255, 140, 0));
         programmerButton.addActionListener(e -> toggleProgrammer());
         togglePanel.add(programmerButton);
         
         // Currency button with money icon
-        JButton currencyButton = createIconButton("💰", "Currency", new Color(0, 150, 0));
+        currencyButton = createIconButton("💰", "Currency", new Color(0, 150, 0));
         currencyButton.addActionListener(e -> toggleCurrency());
         togglePanel.add(currencyButton);
         
@@ -728,6 +735,7 @@ public class Calculator extends JFrame implements ActionListener {
     private void toggleHistory() {
         historyVisible = !historyVisible;
         historyPanel.setVisible(historyVisible);
+        setButtonActive(historyButton, historyVisible);
         
         // Update right panel container
         updateRightPanelContainer();
@@ -741,6 +749,7 @@ public class Calculator extends JFrame implements ActionListener {
     private void toggleScientific() {
         scientificVisible = !scientificVisible;
         functionsPanel.setVisible(scientificVisible);
+        setButtonActive(scientificButton, scientificVisible);
         
         // Ensure functions panel is removed from any parent first
         if (functionsPanel.getParent() != null) {
@@ -1181,20 +1190,59 @@ public class Calculator extends JFrame implements ActionListener {
             }
             @Override
             public void mouseEntered(MouseEvent e) {
-                button.setBackground(button.getBackground().brighter());
+                if (!isButtonActive(button)) {
+                    button.setBackground(button.getBackground().brighter());
+                }
             }
             @Override
             public void mouseExited(MouseEvent e) {
-                button.setBackground(backgroundColor);
+                if (!isButtonActive(button)) {
+                    button.setBackground(backgroundColor);
+                }
             }
         });
         
         return button;
     }
     
+    private boolean isButtonActive(JButton button) {
+        return button.getBackground().equals(button.getBackground().brighter().brighter()) ||
+               button.getBackground().equals(new Color(255, 255, 0)) || // Yellow for active
+               button.getBackground().equals(new Color(255, 255, 100)); // Light yellow for active
+    }
+    
+    private void setButtonActive(JButton button, boolean active) {
+        if (active) {
+            button.setBackground(new Color(255, 255, 0)); // Bright yellow for active
+            button.setForeground(Color.BLACK);
+            button.setBorder(javax.swing.BorderFactory.createLineBorder(Color.ORANGE, 2));
+        } else {
+            // Reset to original colors based on button type
+            String tooltip = button.getToolTipText();
+            if (tooltip != null) {
+                if (tooltip.equals("History")) {
+                    button.setBackground(new Color(34, 139, 34));
+                } else if (tooltip.equals("Scientific")) {
+                    button.setBackground(new Color(128, 0, 128));
+                } else if (tooltip.equals("Graph")) {
+                    button.setBackground(new Color(128, 0, 128));
+                } else if (tooltip.equals("Programmer")) {
+                    button.setBackground(new Color(255, 140, 0));
+                } else if (tooltip.equals("Currency")) {
+                    button.setBackground(new Color(0, 150, 0));
+                } else {
+                    button.setBackground(new Color(220, 20, 60)); // Default red for clear buttons
+                }
+            }
+            button.setForeground(Color.WHITE);
+            button.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        }
+    }
+    
     private void toggleGraph() {
         graphVisible = !graphVisible;
         graphPanel.setVisible(graphVisible);
+        setButtonActive(graphButton, graphVisible);
         
         // Update right panel container
         updateRightPanelContainer();
@@ -1208,6 +1256,7 @@ public class Calculator extends JFrame implements ActionListener {
     private void toggleProgrammer() {
         programmerVisible = !programmerVisible;
         programmerPanel.setVisible(programmerVisible);
+        setButtonActive(programmerButton, programmerVisible);
         
         // Update right panel container
         updateRightPanelContainer();
@@ -1221,6 +1270,7 @@ public class Calculator extends JFrame implements ActionListener {
     private void toggleCurrency() {
         currencyVisible = !currencyVisible;
         currencyPanel.setVisible(currencyVisible);
+        setButtonActive(currencyButton, currencyVisible);
         
         // Update right panel container
         updateRightPanelContainer();

@@ -14,9 +14,11 @@ public class Calculator extends JFrame implements ActionListener {
     public Calculator() {
         setTitle("Calculator");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(300, 350);
+        setSize(350, 450);
         setLocationRelativeTo(null);
-        setResizable(false);
+        setResizable(false); // Fixed size window
+        setMinimumSize(new Dimension(350, 450));
+        setMaximumSize(new Dimension(350, 450));
 
         // Create display - clearer and more readable
         display = new JTextField();
@@ -27,31 +29,99 @@ public class Calculator extends JFrame implements ActionListener {
         display.setBorder(BorderFactory.createLoweredBevelBorder());
         display.setText("0");
 
-        // Create button panel
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.setLayout(new GridLayout(4, 4, 5, 5));
-
-        // Create buttons - only basic arithmetic operations
-        String[] buttonTexts = {
-            "7", "8", "9", "/",
-            "4", "5", "6", "*",
-            "1", "2", "3", "-",
-            "0", "=", "+", ""
+        // Create main button panel with proper layout
+        JPanel mainPanel = new JPanel(new BorderLayout(5, 5));
+        
+        // Create number panel (3x4 grid)
+        JPanel numberPanel = new JPanel(new GridLayout(4, 3, 5, 5));
+        String[] numberButtons = {
+            "7", "8", "9",
+            "4", "5", "6", 
+            "1", "2", "3",
+            "0"
         };
-
-        for (String text : buttonTexts) {
-            JButton button = new JButton(text);
-            button.setFont(new Font("Arial", Font.BOLD, 16));
-            button.addActionListener(this);
-            buttonPanel.add(button);
+        
+        for (String text : numberButtons) {
+            JButton button = createStyledButton(text, false);
+            numberPanel.add(button);
         }
+        
+        // Create operator panel (right side)
+        JPanel operatorPanel = new JPanel(new GridLayout(4, 1, 5, 5));
+        String[] operatorButtons = {"/", "*", "-", "+"};
+        
+        for (String text : operatorButtons) {
+            JButton button = createStyledButton(text, false);
+            operatorPanel.add(button);
+        }
+        
+        // Create equals button (larger and distinctive)
+        JButton equalsButton = createStyledButton("=", true);
+        
+        // Add panels to main panel
+        mainPanel.add(numberPanel, BorderLayout.CENTER);
+        mainPanel.add(operatorPanel, BorderLayout.EAST);
+        mainPanel.add(equalsButton, BorderLayout.SOUTH);
 
-        // Add components to frame
-        setLayout(new BorderLayout());
+        // Add components to frame with padding
+        setLayout(new BorderLayout(10, 10));
         add(display, BorderLayout.NORTH);
-        add(buttonPanel, BorderLayout.CENTER);
+        add(mainPanel, BorderLayout.CENTER);
+        
+        // Add padding around the main panel
+        JPanel paddingPanel = new JPanel(new BorderLayout());
+        paddingPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        paddingPanel.add(mainPanel, BorderLayout.CENTER);
+        
+        // Remove the old add and use padding panel
+        remove(mainPanel);
+        add(display, BorderLayout.NORTH);
+        add(paddingPanel, BorderLayout.CENTER);
 
         setVisible(true);
+    }
+    
+    private JButton createStyledButton(String text, boolean isEquals) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Arial", Font.BOLD, isEquals ? 20 : 16));
+        button.addActionListener(this);
+        
+        // Visual styling
+        if (isEquals) {
+            // Equals button - larger and distinctive
+            button.setPreferredSize(new Dimension(200, 50));
+            button.setBackground(new Color(70, 130, 180)); // Steel blue
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
+        } else if (text.matches("[+\\-*/]")) {
+            // Operator buttons - different color
+            button.setBackground(new Color(255, 140, 0)); // Dark orange
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
+        } else {
+            // Number buttons - standard color
+            button.setBackground(new Color(240, 240, 240)); // Light gray
+            button.setForeground(Color.BLACK);
+            button.setFocusPainted(false);
+        }
+        
+        // Add visual feedback
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mousePressed(java.awt.event.MouseEvent evt) {
+                button.setBackground(button.getBackground().darker());
+            }
+            public void mouseReleased(java.awt.event.MouseEvent evt) {
+                if (isEquals) {
+                    button.setBackground(new Color(70, 130, 180));
+                } else if (text.matches("[+\\-*/]")) {
+                    button.setBackground(new Color(255, 140, 0));
+                } else {
+                    button.setBackground(new Color(240, 240, 240));
+                }
+            }
+        });
+        
+        return button;
     }
 
     @Override

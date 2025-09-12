@@ -9,6 +9,7 @@ public class Calculator extends JFrame implements ActionListener {
     private String operator = "";
     private double firstNumber = 0;
     private boolean operatorPressed = false;
+    private String displayText = "";
 
     public Calculator() {
         setTitle("Calculator");
@@ -17,12 +18,14 @@ public class Calculator extends JFrame implements ActionListener {
         setLocationRelativeTo(null);
         setResizable(false);
 
-        // Create display
+        // Create display - clearer and more readable
         display = new JTextField();
-        display.setFont(new Font("Arial", Font.BOLD, 20));
+        display.setFont(new Font("Arial", Font.BOLD, 24));
         display.setHorizontalAlignment(JTextField.RIGHT);
         display.setEditable(false);
         display.setBackground(Color.WHITE);
+        display.setBorder(BorderFactory.createLoweredBevelBorder());
+        display.setText("0");
 
         // Create button panel
         JPanel buttonPanel = new JPanel();
@@ -61,19 +64,20 @@ public class Calculator extends JFrame implements ActionListener {
                 operatorPressed = false;
             }
             currentInput += command;
-            display.setText(currentInput);
+            updateDisplay();
         } else if (command.matches("[+\\-*/]")) {
             if (!currentInput.isEmpty()) {
                 firstNumber = Double.parseDouble(currentInput);
                 operator = command;
                 operatorPressed = true;
+                updateDisplay();
             }
         } else if (command.equals("=")) {
             if (!operator.isEmpty() && !currentInput.isEmpty()) {
                 try {
                     double secondNumber = Double.parseDouble(currentInput);
                     double result = calculate(firstNumber, secondNumber, operator);
-                    display.setText(String.valueOf(result));
+                    displayResult(result);
                     currentInput = String.valueOf(result);
                     operator = "";
                     operatorPressed = false;
@@ -85,6 +89,39 @@ public class Calculator extends JFrame implements ActionListener {
                 }
             }
         }
+    }
+
+    private void updateDisplay() {
+        if (operatorPressed && !operator.isEmpty()) {
+            // Show first number, operator, and current input
+            displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
+        } else {
+            // Show only current input
+            displayText = currentInput.isEmpty() ? "0" : currentInput;
+        }
+        display.setText(displayText);
+    }
+    
+    private void displayResult(double result) {
+        displayText = formatNumber(result);
+        display.setText(displayText);
+    }
+    
+    private String formatNumber(double number) {
+        // Check if number is too long (more than 10 digits)
+        String numberStr = String.valueOf(number);
+        
+        // Remove trailing zeros and decimal point if not needed
+        if (numberStr.contains(".")) {
+            numberStr = numberStr.replaceAll("0+$", "").replaceAll("\\.$", "");
+        }
+        
+        // If number is too long, use exponential notation
+        if (numberStr.length() > 10) {
+            return String.format("%.6e", number);
+        }
+        
+        return numberStr;
     }
 
     private double calculate(double first, double second, String op) {

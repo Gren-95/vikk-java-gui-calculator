@@ -157,11 +157,87 @@ public class Calculator extends JFrame implements ActionListener {
         setFocusable(true);
         addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent e) {
-                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_BACK_SPACE) {
+                int keyCode = e.getKeyCode();
+                char keyChar = e.getKeyChar();
+                
+                // Number keys 0-9
+                if (keyChar >= '0' && keyChar <= '9') {
+                    handleNumberInput(String.valueOf(keyChar));
+                }
+                // Operation keys
+                else if (keyChar == '+' || keyChar == '-' || keyChar == '*' || keyChar == '/') {
+                    handleOperatorInput(String.valueOf(keyChar));
+                }
+                // Special keys
+                else if (keyCode == java.awt.event.KeyEvent.VK_ENTER || keyCode == java.awt.event.KeyEvent.VK_EQUALS) {
+                    handleEquals();
+                }
+                else if (keyCode == java.awt.event.KeyEvent.VK_ESCAPE) {
+                    handleClearAll();
+                }
+                else if (keyCode == java.awt.event.KeyEvent.VK_BACK_SPACE) {
                     handleBackspace();
+                }
+                else if (keyCode == java.awt.event.KeyEvent.VK_DELETE) {
+                    handleClearEntry();
                 }
             }
         });
+    }
+    
+    private void handleNumberInput(String number) {
+        if (operatorPressed) {
+            currentInput = "";
+            operatorPressed = false;
+        }
+        currentInput += number;
+        // Show full expression when typing second number
+        if (!operator.isEmpty()) {
+            displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
+            display.setText(displayText);
+        } else {
+            updateDisplay();
+        }
+    }
+    
+    private void handleOperatorInput(String op) {
+        if (!currentInput.isEmpty()) {
+            firstNumber = Double.parseDouble(currentInput);
+            operator = op;
+            operatorPressed = true;
+            updateDisplay();
+        }
+    }
+    
+    private void handleEquals() {
+        if (!operator.isEmpty() && !currentInput.isEmpty()) {
+            try {
+                double secondNumber = Double.parseDouble(currentInput);
+                double result = calculate(firstNumber, secondNumber, operator);
+                displayResult(result);
+                currentInput = String.valueOf(result);
+                operator = "";
+                operatorPressed = false;
+            } catch (ArithmeticException ex) {
+                display.setText("Error: Division by zero");
+                currentInput = "";
+                operator = "";
+                operatorPressed = false;
+            }
+        }
+    }
+    
+    private void handleClearAll() {
+        currentInput = "";
+        firstNumber = 0;
+        operator = "";
+        operatorPressed = false;
+        display.setText("0");
+    }
+    
+    private void handleClearEntry() {
+        currentInput = "";
+        display.setText("0");
     }
     
     private void handleBackspace() {
@@ -180,54 +256,16 @@ public class Calculator extends JFrame implements ActionListener {
         String command = e.getActionCommand();
 
         if (command.matches("[0-9]")) {
-            if (operatorPressed) {
-                currentInput = "";
-                operatorPressed = false;
-            }
-            currentInput += command;
-            // Show full expression when typing second number
-            if (!operator.isEmpty()) {
-                displayText = formatNumber(firstNumber) + " " + operator + " " + currentInput;
-                display.setText(displayText);
-            } else {
-                updateDisplay();
-            }
+            handleNumberInput(command);
         } else if (command.matches("[+\\-*/]")) {
-            if (!currentInput.isEmpty()) {
-                firstNumber = Double.parseDouble(currentInput);
-                operator = command;
-                operatorPressed = true;
-                updateDisplay();
-            }
+            handleOperatorInput(command);
         } else if (command.equals("=")) {
-            if (!operator.isEmpty() && !currentInput.isEmpty()) {
-                try {
-                    double secondNumber = Double.parseDouble(currentInput);
-                    double result = calculate(firstNumber, secondNumber, operator);
-                    displayResult(result);
-                    currentInput = String.valueOf(result);
-                    operator = "";
-                    operatorPressed = false;
-                } catch (ArithmeticException ex) {
-                    display.setText("Error: Division by zero");
-                    currentInput = "";
-                    operator = "";
-                    operatorPressed = false;
-                }
-            }
+            handleEquals();
         } else if (command.equals("C")) {
-            // Clear all - reset everything
-            currentInput = "";
-            firstNumber = 0;
-            operator = "";
-            operatorPressed = false;
-            display.setText("0");
+            handleClearAll();
         } else if (command.equals("CE")) {
-            // Clear entry - clear current input only
-            currentInput = "";
-            display.setText("0");
+            handleClearEntry();
         } else if (command.equals("⌫")) {
-            // Backspace - delete last digit
             handleBackspace();
         }
     }

@@ -1,4 +1,4 @@
-# Advanced Java GUI Calculator
+# Java GUI Calculator
 
 A comprehensive calculator application built with Java featuring multiple calculation modes and modern UI design.
 

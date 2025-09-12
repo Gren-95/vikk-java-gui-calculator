@@ -1,6 +1,8 @@
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.*;
 
 public class Calculator extends JFrame implements ActionListener {
@@ -11,6 +13,17 @@ public class Calculator extends JFrame implements ActionListener {
     private boolean operatorPressed = false;
     private String displayText = "";
     private boolean degreesMode = true; // true for degrees, false for radians
+    
+    // History functionality
+    private List<String> calculationHistory = new ArrayList<>();
+    private JPanel historyPanel;
+    private JList<String> historyList;
+    private boolean historyVisible = false;
+    
+    // Scientific functions functionality
+    private JPanel functionsPanel;
+    private JPanel centerPanel;
+    private boolean scientificVisible = false;
 
     public Calculator() {
         setTitle("Calculator");
@@ -33,7 +46,15 @@ public class Calculator extends JFrame implements ActionListener {
         // Create main button panel with proper layout
         JPanel mainPanel = new JPanel(new BorderLayout(5, 5));
         
-        // Create clear buttons panel (top row)
+        // Create toggle buttons panel (top row)
+        JPanel togglePanel = new JPanel(new GridLayout(1, 2, 4, 4));
+        String[] toggleButtons = {"History", "Scientific"};
+        for (String text : toggleButtons) {
+            JButton button = createStyledButton(text, false);
+            togglePanel.add(button);
+        }
+        
+        // Create clear buttons panel (second row)
         JPanel clearPanel = new JPanel(new GridLayout(1, 3, 4, 4));
         String[] clearButtons = {"C", "CE", "⌫"};
         for (String text : clearButtons) {
@@ -63,8 +84,8 @@ public class Calculator extends JFrame implements ActionListener {
             operatorPanel.add(button);
         }
         
-        // Create advanced functions panel
-        JPanel functionsPanel = new JPanel(new GridLayout(6, 2, 4, 4));
+        // Create advanced functions panel (hidden by default)
+        functionsPanel = new JPanel(new GridLayout(6, 2, 4, 4));
         String[] functionButtons = {
             "sin", "cos", "tan", "√",
             "log", "ln", "x²", "x³",
@@ -76,6 +97,9 @@ public class Calculator extends JFrame implements ActionListener {
             functionsPanel.add(button);
         }
         
+        // Initially hidden
+        functionsPanel.setVisible(false);
+        
         // Create bottom panel with 0, decimal, and equals
         JPanel bottomPanel = new JPanel(new GridLayout(1, 3, 4, 4));
         JButton zeroButton = createStyledButton("0", false);
@@ -85,17 +109,24 @@ public class Calculator extends JFrame implements ActionListener {
         bottomPanel.add(decimalButton);
         bottomPanel.add(equalsButton);
         
-        // Create center panel with numbers and functions
-        JPanel centerPanel = new JPanel(new BorderLayout(5, 5));
+        // Create center panel with numbers (functions added dynamically)
+        centerPanel = new JPanel(new BorderLayout(5, 5));
         centerPanel.add(numberPanel, BorderLayout.CENTER);
-        centerPanel.add(functionsPanel, BorderLayout.EAST);
+        
+        // Create top panel with toggle and clear buttons
+        JPanel topPanel = new JPanel(new BorderLayout(5, 5));
+        topPanel.add(togglePanel, BorderLayout.NORTH);
+        topPanel.add(clearPanel, BorderLayout.SOUTH);
         
         // Add panels to main panel
-        mainPanel.add(clearPanel, BorderLayout.NORTH);
+        mainPanel.add(topPanel, BorderLayout.NORTH);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
         mainPanel.add(operatorPanel, BorderLayout.WEST);
         mainPanel.add(bottomPanel, BorderLayout.SOUTH);
 
+        // Create history panel (hidden by default)
+        createHistoryPanel();
+        
         // Add components to frame with padding
         setLayout(new BorderLayout(10, 10));
         add(display, BorderLayout.NORTH);
@@ -145,6 +176,16 @@ public class Calculator extends JFrame implements ActionListener {
             button.setBackground(new Color(220, 20, 60)); // Crimson red
             button.setForeground(Color.WHITE);
             button.setFocusPainted(false);
+        } else if (text.equals("History")) {
+            // History toggle button - green color
+            button.setBackground(new Color(0, 128, 0)); // Green
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
+        } else if (text.equals("Scientific")) {
+            // Scientific toggle button - blue color
+            button.setBackground(new Color(0, 0, 128)); // Dark blue
+            button.setForeground(Color.WHITE);
+            button.setFocusPainted(false);
         } else if (isFunctionButton(text)) {
             // Function buttons - purple color
             button.setBackground(new Color(128, 0, 128)); // Purple
@@ -169,6 +210,10 @@ public class Calculator extends JFrame implements ActionListener {
                     button.setBackground(new Color(255, 140, 0));
                 } else if (text.equals("C") || text.equals("CE") || text.equals("⌫")) {
                     button.setBackground(new Color(220, 20, 60));
+                } else if (text.equals("History")) {
+                    button.setBackground(new Color(0, 128, 0));
+                } else if (text.equals("Scientific")) {
+                    button.setBackground(new Color(0, 0, 128));
                 } else if (isFunctionButton(text)) {
                     button.setBackground(new Color(128, 0, 128));
                 } else {
@@ -271,6 +316,11 @@ public class Calculator extends JFrame implements ActionListener {
             try {
                 double secondNumber = Double.parseDouble(currentInput);
                 double result = calculate(firstNumber, secondNumber, operator);
+                
+                // Create history entry
+                String historyEntry = formatNumber(firstNumber) + " " + operator + " " + formatNumber(secondNumber) + " = " + formatNumber(result);
+                addToHistory(historyEntry);
+                
                 displayResult(result);
                 currentInput = String.valueOf(result);
                 operator = "";
@@ -321,6 +371,11 @@ public class Calculator extends JFrame implements ActionListener {
             try {
                 double inputValue = Double.parseDouble(currentInput);
                 double result = calculateFunction(function, inputValue);
+                
+                // Create history entry for function
+                String historyEntry = function + "(" + formatNumber(inputValue) + ") = " + formatNumber(result);
+                addToHistory(historyEntry);
+                
                 displayResult(result);
                 currentInput = String.valueOf(result);
                 operator = "";
@@ -387,6 +442,10 @@ public class Calculator extends JFrame implements ActionListener {
             handleClearEntry();
         } else if (command.equals("⌫")) {
             handleBackspace();
+        } else if (command.equals("History")) {
+            toggleHistory();
+        } else if (command.equals("Scientific")) {
+            toggleScientific();
         } else if (isFunctionButton(command)) {
             handleFunction(command);
         }
@@ -452,6 +511,102 @@ public class Calculator extends JFrame implements ActionListener {
                 return Math.pow(first, second);
             default:
                 return 0;
+        }
+    }
+
+    private void createHistoryPanel() {
+        historyPanel = new JPanel(new BorderLayout());
+        historyPanel.setBorder(BorderFactory.createTitledBorder("Calculation History"));
+        
+        // Create history list
+        historyList = new JList<>();
+        historyList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        historyList.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                String selectedItem = historyList.getSelectedValue();
+                if (selectedItem != null) {
+                    restoreFromHistory(selectedItem);
+                }
+            }
+        });
+        
+        JScrollPane scrollPane = new JScrollPane(historyList);
+        scrollPane.setPreferredSize(new Dimension(200, 300));
+        
+        // Create clear history button
+        JButton clearHistoryButton = new JButton("Clear History");
+        clearHistoryButton.addActionListener(e -> clearHistory());
+        
+        historyPanel.add(scrollPane, BorderLayout.CENTER);
+        historyPanel.add(clearHistoryButton, BorderLayout.SOUTH);
+        
+        // Initially hidden
+        historyPanel.setVisible(false);
+    }
+    
+    private void toggleHistory() {
+        historyVisible = !historyVisible;
+        historyPanel.setVisible(historyVisible);
+        
+        if (historyVisible) {
+            // Add history panel to the right side
+            add(historyPanel, BorderLayout.EAST);
+            setSize(700, 600); // Make window wider
+        } else {
+            // Remove history panel
+            remove(historyPanel);
+            setSize(500, 600); // Make window normal size
+        }
+        revalidate();
+        repaint();
+    }
+    
+    private void toggleScientific() {
+        scientificVisible = !scientificVisible;
+        functionsPanel.setVisible(scientificVisible);
+        
+        if (scientificVisible) {
+            // Add functions panel to the right of numbers
+            centerPanel.add(functionsPanel, BorderLayout.EAST);
+            setSize(650, 600); // Make window wider for scientific functions
+        } else {
+            // Remove functions panel
+            centerPanel.remove(functionsPanel);
+            setSize(500, 600); // Make window normal size
+        }
+        revalidate();
+        repaint();
+    }
+    
+    private void addToHistory(String calculation) {
+        calculationHistory.add(0, calculation); // Add to beginning
+        
+        // Keep only last 20 calculations
+        if (calculationHistory.size() > 20) {
+            calculationHistory.remove(calculationHistory.size() - 1);
+        }
+        
+        // Update history list
+        if (historyList != null) {
+            historyList.setListData(calculationHistory.toArray(new String[0]));
+        }
+    }
+    
+    private void clearHistory() {
+        calculationHistory.clear();
+        if (historyList != null) {
+            historyList.setListData(new String[0]);
+        }
+    }
+    
+    private void restoreFromHistory(String historyItem) {
+        // Extract the result from history item (format: "5 + 3 = 8")
+        if (historyItem.contains(" = ")) {
+            String result = historyItem.substring(historyItem.lastIndexOf(" = ") + 3);
+            currentInput = result;
+            display.setText(result);
+            operator = "";
+            operatorPressed = false;
         }
     }
 
